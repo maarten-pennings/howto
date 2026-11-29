@@ -15,10 +15,10 @@ Maar het doel is niet `DEEK()`, het doel is om `USR()` te begrijpen.
 ## Introductie
 
 Commodore BASIC heeft twee manieren om vanuit BASIC een 
-machine code sub-routine aan te roepen: `SYS <adres>` en `USR( <argument> )`.
+machine code sub-routine aan te roepen: `SYS <adres>` en `USR( <expressie> )`.
 
 
-### SYS
+### SYS <adres>
 
 De eerste manier om een machine code sub-routine 
 aan te roepen, `SYS`, is een soort `GOTO`.
@@ -26,25 +26,25 @@ aan te roepen, `SYS`, is een soort `GOTO`.
 De uitvoering van het commando `SYS <adres>` betekent dat de BASIC 
 interpreter stopt met uitvoering van het BASIC programma.
 In plaats daarvan verplaatst executie naar de machine code routine
-op `adres`. De CPU (6510) voert die instructie na instructie uit,
-totdat er een `RTS` uitgevoerd wordt. Die zorgt ervoor dat 
+op `<adres>`. De CPU (6510) voert die instructie na instructie uit,
+totdat er een `RTS` instructie uitgevoerd wordt. Die zorgt ervoor dat 
 de BASIC interpreter weer opstart waar hij gebleven was:
-het statement na de `SYS <adres>`.
+het BASIC statement na de `SYS <adres>`.
 
 Ik ben er pas heel laat achter gekomen (het staat niet in de gebruikers handleiding)
 dat er een eenvoudige manier is om argumenten mee te geven en resultaten terug te krijgen.
 Het gebied $030C-$030F (780-783) wordt door `SYS` gebruikt om de CPU registers 
-op te slaan: de accumulator A (op 780), index registers X (op 781) en Y (op 782), 
-en het program status register P (op 783). Voor elk SYS-commando worden de CPU 
+op te slaan: de accumulator A (op $030C/780), index registers X (op $030D/781) en Y (op $030E/782), 
+en het program status register P (op $030F/783). Vóór elk SYS-commando worden de CPU 
 registers geladen met de waardes op die adressen. Nadat de machine code is uitgevoerd, 
 worden de nieuwe waarden van de CPU registers weer opgeslagen op diezelfde adressen.
 
-```BASIC 11
+```BASIC
 100 POKE  49152,232:REM INX
 110 POKE  49153, 96:REM RTS
-200 POKE  781,45
+200 POKE  781,45   :REM SET X (TO 45)
 210 SYS   49152
-220 PRINT PEEK(781)
+220 PRINT PEEK(781):REM GET X (AFTER INX)
 RUN
  46
 ```
@@ -55,7 +55,7 @@ is na de machine code aanroep (regel 210) verhoogd tot 46,
 en dat controleren we door op regel 220 de schaduw weer te printen.
 
 
-### USR()
+### USR( <expressie> )
 
 De tweede manier om een machine code sub-routine 
 aan te roepen, `USR()`, is een functie aanroep.
@@ -68,41 +68,31 @@ Het volgende voorbeeld is gekunsteld, maar laat wel zien wat er
 technisch mogelijk is: `PRINT USR(1)+USR(2+USR(3))`.
 
 Je vraagt ​​je wellicht af welke machine code routine wordt aangeroepen; 
-naar welk adres er gesprongen wordt. Het antwoord is: het adres op locatie 
-785 en 786 ($311 en $312). Deze vector heeft de (interne) naam `USRADD`, 
-voor "USR() address".
+naar welk adres er gesprongen wordt. Het antwoord is: er wordt 
+gesprongen naar het adres dat op locatie 785 en 786 ($311 en $312) staat. 
+Deze vector heeft de (interne) naam `USRADD`, voor _USR() address_.
 
 Standaard wijst deze vector naar een routine die de melding 
 `?ILLEGAL QUANTITY  ERROR` afdrukt. We moeten het adres van onze eigen 
 routine in deze vector `POKE`-n voordat we `USR()` aanroepen.
-
-  | adres (hex) | adres (dec) | inhoud    |
-  |:------------|:------------|:----------|
-  | $030C       | 780         | A         |
-  | $030D       | 781         | X         |
-  | $030E       | 782         | Y         |
-  | $030F       | 783         | P         |
-  | $0310       | 784         | $4C (JMP) |
-  | $0311       | 785         | lo(addr)  |
-  | $0312       | 786         | hi(addr)  |
 
 
 ### Expressies
 
 Het is goed om te weten dat Commodore BASIC drie _types_ kent: 
 _float_ (kommagetal), _string_ (tekenreeks) en _integer_ (geheel getal).
-Een variabele zoals `A$` (of een functie zoals `MID$`) die eindigt op een `$`, is een string.
-Een variabele zoals `XX%` die eindigt op een `%`, is een integer.
-Alle overige variabelen en functies zijn van het type float. 
+Een variabele zoals `A$` (of een functie zoals `MID$`) die eindigt op een `$`, is een _string_.
+Een variabele zoals `XX%` die eindigt op een `%`, is een _integer_.
+Alle overige variabelen en functies zijn van het type _float_. 
 
 Wellicht denk je dat het verstandig is om integers te gebruiken, 
 maar het antwoord is een eenduidig _nee_. Ten eerste bespaar je er 
-geen geheugen mee: elke variabele neemt 7 bytes in beslag — 
+geen geheugen mee: elke variabele ongeacht het type neemt 7 bytes in beslag — 
 2 bytes voor de naam en 5 bytes voor de waarde (bij float is dit de waarde zelf; 
 bij strings betreft het de lengte, een pointer naar de data, en een dummy; 
 bij integers gaat het om de waarde, opgeslagen in twee bytes, 
 aangevuld met drie dummies). 
-Ten tweede bespaar je er geen rekentijd (_cycles_) mee. 
+Ten tweede bespaar je geen rekentijd (_cycles_) met integers. 
 Integendeel: een integer worden eerst omgezet naar een float, 
 waarna de berekening in het float-domein wordt uitgevoerd, 
 om vervolgens weer te worden geconverteerd naar een integer. 
@@ -114,6 +104,152 @@ Waarom bestaan ​​integers dan?
 Ze zijn nuttig in één specifiek geval: 
 wanneer je er een array van maakt. 
 In dat geval nemen ze namelijk slechts 2 bytes per element in beslag.
+
+
+### De BASIC ALU
+
+De 6510 CPU die in de Commodore 64 zit heeft een ALU (_Arithmetic and Logic Unit_)
+om te rekenen. Er is ook een accumulator (het A register) die vaak een input voor 
+een ALU operatie levert, en die vaak het resultaat van de ALU operatie weer opslaat.
+De 6510 heeft vele instructies voor ALU operaties. LDA #33 laadt een getal (33) in 
+de accumulator, ADC #44 telt een getal (44) op bij de accumulator.
+
+Commodore BASIC moet expressies evalueren en heeft daarvoor een ook accumulator en een ALU.
+Maar deze zijn in software geïmplementeerd op een hoger niveau. 
+Waar de 6510 op 8 bits integers werkt, werkt BASIC op 48 bits floats.
+De BASIC floating point accumulator (FAC) staat op adres $61-$66 (97-102).
+Waar de 6510 instructies heeft, heeft BASIC subroutines.
+Zo staat op $E26B de SIN routine: de waarde in de FAC wordt als argument van SIN
+gebruikt, nadat de sinus is uitgerekend komt het resultaat weer in de FAC.  
+Op B867 staat een floating point ADD en op BA28 een floating point MULT.
+
+
+### Terug naar USR()
+
+Na deze intermezzo's keren we terug naar de `USR()` functie.
+
+- We moeten een routine in machine code schrijven, bijvoorbeeld op $C000 (49152).
+- We moeten de `USRADD` vector (op adres 785/786) vullen met het start adres 
+  (bijvoorbeeld $C0/192 en $00/0).
+- Als `USR( <expressie> )` wordt aangeroepen zal de BASIC interpreter eerste de floating 
+  point `<expressie>` evalueren en het resultaat in de FAC ($61/97-$66/102) plaatsen.
+- Daarna wordt gesprongen naar de machine code routine waar `USRADD` naar wijst.
+- Die routine wordt geacht eerst de FAC te inspecteren daarna een berekening te doen,
+  en het (floating point) resultaat achter te laten in de FAC.
+- Als de machine code beëindigd (RTS instructie), dan neemt de BASIC interpreter het over.
+  Die gebruikt de waarde in de FAC als het resultaat van `USR( <expressie> )`.
+  
+Het onderstaande programma heeft een "lege" routine (alleen RTS/96).
+Omdat de routine "niks doet", zal de BASIC interpreter het argument als resultaat zien.  
+
+```
+POKE 49152,96
+POKE 786,192:POKE 785,0
+PRINT USR(3);USR(-17.45);1+USR(2*3)
+ 3 -17.45 7
+```
+
+
+## DEEK()
+
+Na alle theorie gaan we nu `DEEK()` implementeren;
+we schrijven machine code voor een `USR()` implementatie.
+ 
+
+### Machine code
+
+Er zijn verschillende manieren om tot de machine code te komen.
+
+- Met een tabel van alle 6510 instructies (https://www.masswerk.at/6502/6502_instruction_set.html) 
+  en klad papier - dit is mijn methode uit 1985.
+- Met een assembler op de C64 zelf, bijvoorbeeld TMP, Turbo Macro Pro (https://turbo.style64.org).
+- Met een assembler op het web (https://www.masswerk.at/6502/assembler.html) en bijvoorbeeld 
+  een BASIC loader generator (https://www.masswerk.at/6502/bytes2basic.html).
+- Met een cross assembler op PC, bijvoorbeeld `sudo apt-get install 64tass` op WSL
+  (Windows Subsystem for Linux).
+
+
+### BASIC routines
+
+We kunnen gebruik maken van ingebouwde BASIC routines.
+
+- Op adres $B7F7 (`GETADR`) staat een routine die de floating point waarde in de FAC 
+  converteert naar een twee-byte integer waarde. De integer wordt opgeslagen op locaties
+  $0014 (low byte) en $0015 (high byte) - deze locatie wordt wel POKER genoemd 
+  ("PEEK, POKE, WAIT, en SYS gebruiken deze locatie als een pointer naar het doel adres).
+-  Op adres $B391 (`GIVAYF`) staat een routine die het omgekeerde doet:
+   de integer in registers A en Y wordt in de FAC gezet; A is het high byte en Y het low byte.
+- Op adres (`FADD`) staat een routine die een float optelt bij de FAC. De float die 
+  opgeteld wordt staat op adres A (low byte) en Y( high byte).
+
+
+### Eerste poging
+
+We plaatsen onze routine op $C000 (49152).
+We gebruiken de masswerk assembler.
+   
+```
+POKER    = $14  ; a.k.a. LINNUM
+GETADR   = $B7F7; INT(FAC) to MEM[POKER]
+GIVAYF   = $B391; A/Y to FAC
+
+.ORG $C000
+
+; FAC parsed as integer in POKER
+JSR GETADR
+
+; Dereference POKER to get high byte in X
+LDY #1
+LDA (POKER),Y
+TAX
+; Dereference POKER to get low byte in Y
+DEY
+LDA (POKER),Y
+TAY
+
+TXA
+; low byte in Y, high byte A, to FAC
+JSR GIVAYF
+
+RTS
+```
+
+Met de masswerk loader generator maken we een BASIC programma (regels 300 en verder).
+We voegen regel 110 toe om de USR vector te zetten naar 49152.
+Regels 200 en 210 bevatten drie tests.
+
+```
+100 GOSUB 300
+110 POKE 786,192:POKE 785,0
+120 :
+200 PRINT USR(43);USR(45)
+210 PRINT USR(785);USR(785)+65536
+220 END
+230 :
+300 FOR A=49152 TO 49168:READ B:POKE A,B:NEXT:RETURN
+310 DATA 32,247,183,160,1,177,20,170
+320 DATA 136,177,20,168,138,32,145,179
+330 DATA 96
+```
+
+Als we runnen is de eerste `PRINT` zoals verdacht.
+Adres 43 en 44 bevatten `TXTTAB`, een pointer naar het begin van het BASIC programma.
+Adres 45 en 46 bevatten `VARTAB`, een pointer naar het eind van het BASIC programma, en het begin van de variabelen.
+
+
+```
+ 2049  2247
+-16384  49152
+```
+
+De tweede `PRINT` laat een probleem zien.
+De integer op adres 785 en 786 bestaat uit $00 en $C0, dus $C000.
+Het probleem is dat GIVAYF de integer in A en Y als _signed_ interpreteert en niet als _unsigned_.
+De functie `FRE()` heeft hetzelfde probleem in BASIC.
+Regel 220 laat zien dat als we 65536 erbij optellen, we de juiste waarde krijgen.
+
+
+
 
 
 ## Ten slotte 

@@ -9,13 +9,15 @@ There is a summary in [Dutch](usr-nl.md).
 
 ## Introduction
 
-Commodore BASIC has two ways to mix machine language subroutines with BASIC: `SYS <address>` and `USR(<argument>)`.
+Commodore BASIC has two ways to mix machine language subroutines with BASIC: 
+`SYS <address>` and `USR(<argument>)`.
 
 
 ### SYS
 
-The first one is relatively straightforward. The `SYS` command is passed an address, and then execution is transferred to
-the machine code at that address. When execution hits an `RTS`, execution transfers back to BASIC. There is no official
+The first one is relatively straightforward. The `SYS` command is passed an address, 
+and then execution is transferred to the machine code at that address. 
+When execution hits an `RTS`, execution transfers back to BASIC. There is no official
 way to pass an argument, nor is there an official way to get a return value. 
 
 The following example calls the routine at 49152 (a free region of memory). 
