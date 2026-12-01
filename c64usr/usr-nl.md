@@ -278,8 +278,8 @@ DONE:
 ; RETURN FAC
 RTS
 
-; 65536 ENCODED AS FLOAT
-N65536   .BYTE 145,0,0,0,0,0
+; 65536 encoded as float
+N65536 .BYTE 145,0,0,0,0,0
 ```
 
 Merk op, 65536 is 2^16. 
@@ -316,7 +316,7 @@ We zien dat `USR(785)` nu wel een goed resultaat oplevert.
 ## Ten slotte 
 
 We zagen hoe de `USR()` functie samenwerkt met de BASIC floating point accumulator (de FAC).
-Ook zagen we dat voor de moeilijke conversies (float naar integer of terug) we Standaard
+Ook zagen we dat voor de moeilijke conversies (float naar integer of terug) we standaard
 BASIC routines kunnen gebruiken.
 
 Dit artikel is een verkorte Nederlandse versie van een Engels artikel.
