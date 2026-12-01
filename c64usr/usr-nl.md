@@ -210,7 +210,7 @@ LDA (POKER),Y
 TAY
 
 TXA
-; low byte in Y, high byte A, to FAC
+; low byte in Y, high byte in A; to FAC
 JSR GIVAYF
 
 RTS
@@ -285,6 +285,7 @@ N65536   .BYTE 145,0,0,0,0,0
 Merk op, 65536 is 2^16. 
 Een float slaat de exponent op met 129 opgehoogd, en heeft dus een exponent veld van 145.
 De eerste 1 van de binaire representatie van de mantisse wordt weggelaten in de float representatie.
+Dus de mantisse bestaat uit alleen nullen, en het laatste byte (teken) is ook 0 (plus).
 
 Dit is de tweede poging.
 
@@ -314,8 +315,13 @@ We zien dat `USR(785)` nu wel een goed resultaat oplevert.
 
 ## Ten slotte 
 
+We zagen hoe de `USR()` functie samenwerkt met de BASIC floating point accumulator (de FAC).
+Ook zagen we dat voor de moeilijke conversies (float naar integer of terug) we Standaard
+BASIC routines kunnen gebruiken.
+
 Dit artikel is een verkorte Nederlandse versie van een Engels artikel.
 Dat bevat meer details, source files en bijvoorbeeld een klein uitstapje naar Turbo Macro Pro, een assembler op de C64 zelf.
+Het bevat ook een analyse van de velden (exponent, mantisse, teken) van een float.
 
 [https://github.com/maarten-pennings/howto/tree/main/c64usr](https://github.com/maarten-pennings/howto/tree/main/c64usr)
 
