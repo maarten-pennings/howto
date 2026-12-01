@@ -6,9 +6,7 @@ Maarten Pennings MCC#08
 # DEEK() met USR()
 
 In dit artikel gaan we `USR(X)` gebruiken om `DEEK()` te implementeren.
-De functie `DEEK()` is een "Double Peek":
-`DEEK(ADDR)` levert `PEEK(ADDR)+256*PEEK(ADDR+1)`. 
-
+De functie `DEEK()` is een "Double Peek": `DEEK(ADDR)` levert `PEEK(ADDR)+256*PEEK(ADDR+1)`. 
 Maar het doel van dit artikel is niet `DEEK()`, het doel is om `USR()` te begrijpen.
 
 
@@ -69,7 +67,7 @@ technisch mogelijk is: `PRINT USR(1)+USR(2+USR(3))`.
 
 Je vraagt ​​je wellicht af welke machine code routine wordt aangeroepen; 
 naar welk adres er gesprongen wordt. Het antwoord is: er wordt 
-gesprongen naar het adres dat op locatie 785 en 786 ($311 en $312) staat. 
+gesprongen naar het adres dat op locaties 785 en 786 ($311 en $312) staat. 
 Deze vector heeft de (interne) naam `USRADD`, voor _USR() address_.
 
 Standaard wijst deze vector naar een routine die de melding 
@@ -89,8 +87,8 @@ Wellicht denk je dat het verstandig is om integers te gebruiken,
 maar het antwoord is een eenduidig _nee_. Ten eerste bespaar je er 
 geen geheugen mee: elke variabele ongeacht het type neemt 7 bytes in beslag — 
 2 bytes voor de naam en 5 bytes voor de waarde (bij float is dit de waarde zelf; 
-bij strings betreft het de lengte, een pointer naar de data, en twee dummies; 
-bij integers gaat het om de waarde, opgeslagen in twee bytes, aangevuld met drie dummies). 
+bij strings betreft het de lengte, een pointer naar de data, en twee dummy bytes; 
+bij integers gaat het om de waarde, opgeslagen in twee bytes, aangevuld met drie dummy bytes). 
 Ten tweede bespaar je geen rekentijd (_cycles_) met integers. 
 Integendeel: een integer worden eerst omgezet naar een float, 
 waarna de berekening in het float-domein wordt uitgevoerd, 
@@ -113,7 +111,7 @@ De 6510 heeft vele instructies voor ALU operaties. `LDA #33` laadt een getal (33
 de accumulator, `ADC #44` telt een getal (44) op bij de accumulator.
 
 Commodore BASIC moet expressies evalueren en heeft daarvoor een ook accumulator en een ALU.
-Maar deze zijn in software geïmplementeerd op een hoger niveau. 
+Maar deze zijn in software geïmplementeerd en op een hoger niveau. 
 Waar de 6510 op 8 bits integers werkt, werkt BASIC op 48 bits floats.
 De BASIC floating point accumulator (FAC) staat op adres $61-$66 (97-102).
 Waar de 6510 instructies heeft, heeft BASIC subroutines.
@@ -135,10 +133,10 @@ Na deze intermezzo's keren we terug naar de `USR()` functie.
 - Daarna wordt gesprongen naar de machine code routine waar `USRADD` naar wijst.
 - Die routine wordt geacht eerst de FAC te inspecteren daarna een berekening te doen,
   en het (floating point) resultaat achter te laten in de FAC.
-- Als de machine code beëindigd (RTS instructie), dan neemt de BASIC interpreter het weer over.
+- Als de machine code beëindigd (`RTS` instructie), dan neemt de BASIC interpreter het weer over.
   Die gebruikt de waarde in de FAC als het eindresultaat van `USR( <expressie> )`.
   
-Het onderstaande programma heeft een "lege" routine (alleen RTS/96).
+Het onderstaande programma heeft een "lege" routine (alleen `RTS`/96).
 Omdat de routine "niks doet", zal de BASIC interpreter het argument als resultaat terug zien.  
 
 ```
@@ -162,7 +160,7 @@ Er zijn verschillende manieren om tot de machine code te komen.
 - Met een tabel van alle 6510 instructies (https://www.masswerk.at/6502/6502_instruction_set.html) 
   en klad papier - dit is mijn methode uit 1985.
 - Met een assembler op de C64 zelf, bijvoorbeeld TMP, Turbo Macro Pro (https://turbo.style64.org).
-  Als je een REU en een disk drive hebt, een redelijk praktische methode.
+  Als je ook nog een REU en een disk drive hebt, een goede methode.
 - Met een assembler op het web (https://www.masswerk.at/6502/assembler.html) en bijvoorbeeld 
   een BASIC loader generator (https://www.masswerk.at/6502/bytes2basic.html).
 - Met een cross assembler op PC, bijvoorbeeld `sudo apt-get install 64tass` op WSL
@@ -179,7 +177,7 @@ We hoeven niet alles zelf te coderen, we kunnen gebruik maken van ingebouwde BAS
   (PEEK, POKE, WAIT, en SYS gebruiken deze locatie als een pointer naar het doel adres).
   
 -  Op adres $B391 (`GIVAYF`) staat een routine die het omgekeerde doet:
-   de integer in registers A en Y wordt in de FAC gezet; A is het high byte en Y het low byte.
+   de integer in registers A en Y wordt in de FAC gezet; A is de high byte en Y de low byte.
    
 - Op adres (`FADD`) staat een routine die een float optelt bij de FAC. De float die 
   opgeteld wordt staat op adres A (low byte) en Y( high byte).
@@ -194,6 +192,8 @@ We plaatsen hem op $C000 (49152).
 POKER    = $14  ; a.k.a. LINNUM
 GETADR   = $B7F7; INT(FAC) to MEM[POKER]
 GIVAYF   = $B391; A/Y to FAC
+FAC      = $61  ; floating point accumulator (6 bytes)
+ADDMEM   = $B867; FAC = FAC + MEM[Y/A]
 
 .ORG $C000
 
@@ -220,7 +220,7 @@ Met de _masswerk loader generator_ maken we een BASIC programma (regels 300 en v
 We voegen regel 110 toe om de USR vector te initialiseren naar adres 49152.
 Regels 200 en 210 bevatten vier tests voor onze `USR()` routine.
 
-```asm
+```basic
 100 GOSUB 300
 110 POKE 786,192:POKE 785,0
 120 :
@@ -238,7 +238,7 @@ Als we runnen is de eerste `PRINT` zoals verdacht.
 Adres 43 en 44 bevatten `TXTTAB`, een pointer naar het begin van het BASIC programma (2049).
 Adres 45 en 46 bevatten `VARTAB`, een pointer naar het eind van het BASIC programma (2260), en het begin van de variabelen.
 
-```
+```text
  2049  2260
 -16384  49152
 ```
@@ -246,8 +246,70 @@ Adres 45 en 46 bevatten `VARTAB`, een pointer naar het eind van het BASIC progra
 De tweede `PRINT` laat een probleem zien.
 Op adres 785 en 786 staat $00 en $C0, dus $C000.
 Het probleem is dat GIVAYF de integer $C000 in A en Y als _signed_ interpreteert (-16384) en niet als _unsigned_ (49152).
-De functie `FRE()` heeft hetzelfde probleem in BASIC.
+De functie `FRE()` heeft hetzelfde probleem in BASIC:
+`FRE(0)` levert -26627 op in plaats van 38909.
 Regel 220 laat zien dat als we 65536 erbij optellen, we de juiste waarde krijgen.
+
+
+### Tweede poging
+
+We zagen dat we 65536 bij de FAC moeten optellen als hij negatief is.
+Het opslag formaat van floats in de FAC (6 bytes) is net iets anders als voor variabelen (5 bytes).
+Een van de verschillen is dat het 6e byte van de FAC het teken bevat;
+0 voor plus en 255 voor min.
+
+Als FAC[5] nul is, is de FAC niet negatief en hoeven we er geen 65536 bij op te tellen.
+In het andere geval, moeten we A en Y vullen met het adres van een geheugen locatie waar 
+een float 65536 staat. 
+
+We voegen onderstaand fragment toe aan het programma van de eerste poging.
+
+```asm
+; If FAC>=0 we're done
+LDA FAC+5 ; Load sign
+BEQ DONE
+
+; FAC<0 so add 65536
+LDA #<N65536
+LDY #>N65536
+JSR ADDMEM
+
+DONE:
+; RETURN FAC
+RTS
+
+; 65536 ENCODED AS FLOAT
+N65536   .BYTE 145,0,0,0,0,0
+```
+
+Merk op, 65536 is 2^16. 
+Een float slaat de exponent op met 129 opgehoogd, en heeft dus een exponent veld van 145.
+De eerste 1 van de binaire representatie van de mantisse wordt weggelaten in de float representatie.
+
+Dit is de tweede poging.
+
+```basic
+100 GOSUB 300
+110 POKE 786,192:POKE 785,0
+120 :
+200 PRINT USR(43);USR(45)
+210 PRINT USR(785)
+220 END
+230:
+300 FOR A=49152 TO 49185:READ B:POKE A,B:NEXT:RETURN
+310 DATA 32,247,183,160,1,177,20,170
+320 DATA 136,177,20,168,138,32,145,179
+330 DATA 165,102,240,7,169,28,160,192
+340 DATA 32,103,184,96,145,0,0,0
+350 DATA 0,0
+```
+
+We zien dat `USR(785)` nu wel een goed resultaat oplevert.
+
+```text
+ 2049  2313
+ 49152
+```
 
 
 ## Ten slotte 
