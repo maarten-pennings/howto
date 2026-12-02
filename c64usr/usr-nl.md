@@ -220,7 +220,7 @@ Een van de verschillen is dat het 6e byte van de FAC het teken bevat;
 
 Als FAC[5] nul is, is de FAC niet negatief en hoeven we er geen 65536 bij op te tellen.
 In het andere geval, moeten we A en Y vullen met het adres van een geheugen locatie waar 
-een float 65536 staat. 
+een float 65536 staat, en dan de routine `ADDMEM` aanroepen.
 
 We voegen onderstaand fragment toe aan het programma van de eerste poging.
 
@@ -242,10 +242,11 @@ RTS
 N65536 .BYTE 145,0,0,0,0,0
 ```
 
-Merk op, 65536 is 2^16. 
-Een float slaat de exponent op met 129 opgehoogd, en heeft dus een exponent veld van 145.
-De eerste 1 van de binaire representatie van de mantisse wordt weggelaten in de float representatie.
-Dus de mantisse bestaat uit alleen nullen, en het laatste byte (teken) is ook 0 (plus).
+Het float format heeft als eerste byte de exponent, opgehoogd met 129. 
+Merk op, 65536 is 2^16, dus 65536 heeft 145 in het exponent byte.
+De eerste 1 van de binaire representatie van de mantisse wordt weggelaten in het float format.
+Dus de mantisse (4 bytes) bestaat uit alleen nullen. Het laatste byte bevat het teken, "plus" is ook 0.
+Zo komen we op 145,0,0,0,0,0.
 
 Dit is de tweede poging.
 
@@ -276,12 +277,12 @@ We zien dat `USR(785)` nu wel een goed resultaat oplevert.
 ## Ten slotte 
 
 We zagen hoe de `USR()` functie samenwerkt met de BASIC floating point accumulator (de FAC).
-Ook zagen we dat voor de moeilijke conversies (float naar integer of terug) we standaard
+Ook zagen we dat voor de moeilijkere conversies (float naar integer of terug) we standaard
 BASIC routines kunnen gebruiken.
 
 Dit artikel is een verkorte Nederlandse versie van een Engels artikel.
 Dat bevat meer details, source files en bijvoorbeeld een klein uitstapje naar Turbo Macro Pro, een assembler op de C64 zelf.
-Het bevat ook een analyse van de velden (exponent, mantisse, teken) van een float.
+Het bevat ook een analyse van de velden (exponent, mantisse, teken) van een floating point format.
 
 [https://github.com/maarten-pennings/howto/tree/main/c64usr](https://github.com/maarten-pennings/howto/tree/main/c64usr)
 
