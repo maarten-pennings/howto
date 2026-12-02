@@ -67,30 +67,30 @@ de accumulator, `ADC #44` telt een getal (44) op bij de accumulator.
 
 Commodore BASIC moet expressies evalueren en heeft daarvoor een ook accumulator en een ALU.
 Maar deze zijn in software geïmplementeerd en op een hoger niveau. 
-Waar de 6510 op 8 bits integers werkt, werkt BASIC op 48 bits floats.
+Waar de 6510 op 8 bits _integers_ werkt, werkt BASIC op 48 bits _floats_.
 De BASIC floating point accumulator (FAC) staat op adres $61-$66 (97-102).
 
 Waar de 6510 instructies heeft, heeft BASIC subroutines.
-Zo staat op $E26B de `SIN` routine: de waarde in de FAC wordt als argument van `SIN`
-gebruikt, nadat de sinus is uitgerekend komt het resultaat weer in de FAC.  
+Zo staat op adres $E26B de `SIN` routine: de waarde in de FAC wordt als argument van `SIN`
+gebruikt, nadat de sinus is uitgerekend komt het resultaat weer in de FAC. 
 Op $B867 staat een floating point `FADD` en op $BA28 een floating point `FMULT`.
 
 Voor de goede orde: C64 BASIC heeft _geen_ integer ALU.
-Een integer wordt eerst omgezet naar een float, 
+Een integer (variabele) wordt eerst omgezet naar een float, 
 waarna de berekening in het float-domein wordt uitgevoerd, 
 om vervolgens weer te worden geconverteerd naar een integer. 
 
 
 ### Architectuur van USR()
 
-Na deze intermezzo's keren we terug naar de `USR()` functie.
+Aspecten aan de `USR()` functie:
 
 - We moeten een routine in machine code schrijven, en plaatsen in een vrij stuk RAM,
   bijvoorbeeld op $C000 (49152).
 - We moeten de `USRADD` vector (op adres 785/786) vullen met het start adres 
-  (bijvoorbeeld $C0/192 en $00/0).
+  (bijvoorbeeld $C0 en $00, in decimaal en LSB eerst is dat 0 en 192).
 - Als `USR( <expressie> )` wordt aangeroepen zal de BASIC interpreter eerste de floating 
-  point `<expressie>` evalueren en het resultaat in de FAC ($61/97-$66/102) plaatsen.
+  point `<expressie>` evalueren en het resultaat in de FAC ($61-$66, 97-102) plaatsen.
 - Daarna wordt gesprongen naar de machine code routine waar `USRADD` naar wijst.
 - Die routine wordt geacht eerst de FAC te inspecteren daarna een berekening te doen,
   en het (floating point) resultaat achter te laten in de FAC.
@@ -98,7 +98,7 @@ Na deze intermezzo's keren we terug naar de `USR()` functie.
   Die gebruikt de waarde in de FAC als het eindresultaat van `USR( <expressie> )`.
   
 Het onderstaande programma heeft een "lege" routine (alleen `RTS`/96).
-Omdat de routine "niks doet", zal de BASIC interpreter het argument als resultaat terug zien.  
+Omdat de routine "niks doet", zal de BASIC interpreter het argument in de FAC als resultaat terug zien.  
 
 ```
 POKE 49152,96
@@ -243,12 +243,11 @@ N65536 .BYTE 145,0,0,0,0,0
 ```
 
 Het float format heeft als eerste byte de exponent, opgehoogd met 129. 
-Merk op, 65536 is 2^16, dus 65536 heeft 145 in het exponent byte.
+Merk op, 65536 is 1 × 2^16, dus de exponent bytes is 129+16=145.
 De eerste 1 van de binaire representatie van de mantisse wordt weggelaten in het float format.
-Dus de mantisse (4 bytes) bestaat uit alleen nullen. Het laatste byte bevat het teken, "plus" is ook 0.
-Zo komen we op 145,0,0,0,0,0.
-
-Dit is de tweede poging.
+Dus de mantisse (4 bytes) bestaat uitsluitend uit nullen. 
+Het laatste byte bevat het teken, "plus" is ook 0.
+Zo komen we op 145,0,0,0,0,0 voor constante `N65536`.
 
 ```basic
 100 GOSUB 300
@@ -277,8 +276,9 @@ We zien dat `USR(785)` nu wel een goed resultaat oplevert.
 ## Ten slotte 
 
 We zagen hoe de `USR()` functie samenwerkt met de BASIC floating point accumulator (de FAC).
-Ook zagen we dat voor de moeilijkere conversies (float naar integer of terug) we standaard
-BASIC routines kunnen gebruiken.
+Voor de moeilijkere conversies (float naar integer of terug) kunnen we standaard BASIC routines kunnen gebruiken.
+BASIC werkt hoofdzakelijk met floats, maar er zijn integer routines. 
+Die gebruiken wel signed integers, en daarom geeft bijvoorbeeld `FRE(0)` ook een negatief resultaat.
 
 Dit artikel is een verkorte Nederlandse versie van een Engels artikel.
 Dat bevat meer details, source files en bijvoorbeeld een klein uitstapje naar Turbo Macro Pro, een assembler op de C64 zelf.
