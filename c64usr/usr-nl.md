@@ -52,9 +52,9 @@ Standaard wijst deze vector naar een routine die de melding
 routine in deze vector `POKE`-n voordat we `USR()` aanroepen.
 
 
-## Voorbereiding
+## Achtergrond
 
-Voor we aan de codering beginnen eerst wat voorbereidende analyses.
+We beginnen met een achtergrond analyse.
 
 
 ### De BASIC ALU
@@ -62,10 +62,10 @@ Voor we aan de codering beginnen eerst wat voorbereidende analyses.
 De 6510 CPU die in de Commodore 64 zit heeft een ALU (_Arithmetic and Logic Unit_)
 om te rekenen. Er is ook een accumulator (het A register) die vaak een input voor 
 een ALU operatie levert, en die vaak het resultaat van de ALU operatie weer opslaat.
-De 6510 heeft veel instructies voor ALU operaties. `LDA #33` laadt een getal (33) in 
+De 6510 heeft veel instructies voor ALU en accumulator. `LDA #33` laadt een getal (33) in 
 de accumulator, `ADC #44` telt een getal (44) op bij de accumulator.
 
-Commodore BASIC moet expressies evalueren en heeft daarvoor een ook accumulator en een ALU.
+Commodore BASIC moet expressies evalueren en heeft daarvoor ook een accumulator en een ALU.
 Maar deze zijn in software geïmplementeerd en op een hoger niveau. 
 Waar de 6510 op 8 bits _integers_ werkt, werkt BASIC op 48 bits _floats_.
 De BASIC floating point accumulator (FAC) staat op adres $61-$66 (97-102).
@@ -83,12 +83,12 @@ om vervolgens weer te worden geconverteerd naar een integer.
 
 ### Architectuur van USR()
 
-Aspecten aan de `USR()` functie:
+De `USR()` functie werkt als volgt.
 
 - We moeten een routine in machine code schrijven, en plaatsen in een vrij stuk RAM,
   bijvoorbeeld op $C000 (49152).
-- We moeten de `USRADD` vector (op adres 785/786) vullen met het start adres 
-  (bijvoorbeeld $C0 en $00, in decimaal en LSB eerst is dat 0 en 192).
+- We moeten de `USRADD` vector (op adres 785/786) vullen met het start adres van de machine code
+  (bijvoorbeeld $C0 en $00; in decimaal en low byte eerst is dat 0 en 192).
 - Als `USR( <expressie> )` wordt aangeroepen zal de BASIC interpreter eerste de floating 
   point `<expressie>` evalueren en het resultaat in de FAC ($61-$66, 97-102) plaatsen.
 - Daarna wordt gesprongen naar de machine code routine waar `USRADD` naar wijst.
@@ -103,14 +103,15 @@ Omdat de routine "niks doet", zal de BASIC interpreter het argument in de FAC al
 ```
 POKE 49152,96
 POKE 786,192:POKE 785,0
-PRINT USR(3);USR(-17.45);1+USR(2*3)
+PRINT USR(3); USR(-17.45); 1+USR(2*3)
  3 -17.45 7
 ```
 
 
 ### Bestaande BASIC routines
 
-We hoeven niet alles zelf te coderen, we kunnen gebruik maken van ingebouwde BASIC routines.
+We hoeven niet alles zelf te coderen voor de `DEEK` routine, 
+we kunnen gebruik maken van bestaande BASIC routines.
 
 - Op adres $B7F7 (`GETADR`) staat een routine die de floating point waarde in de FAC 
   converteert naar een twee-byte integer waarde. De integer wordt opgeslagen op locaties
@@ -140,13 +141,23 @@ Er zijn verschillende manieren om tot de machine code te komen.
 
 ## Het programma
 
-Na alle theorie gaan we nu `DEEK()` implementeren door code te schrijven voor `USR()`.
- 
+Na alle theorie gaan we nu `DEEK()` implementeren met `USR()`.
+
+De aanroeper geeft een expressie mee: `USR( <expressie> )`. 
+De expressie evalueert tot een waarde, zeg _a_.
+Een `PEEK` zou de byte op adres `a` opleveren.
+Maar `DEEK()` levert de _vector_ op, die op _a_ en _a+1_ staat.
+
+De berekende _a_ halen we uit de FAC. 
+Het is een _float_, die moeten we eerst converteren naar integer.
+De vector op locatie _a_ en _a+1_ is een integer, 
+die moeten we weer converteren naar float en in de FAC plaatsen. 
+
 
 ### Eerste poging
 
 We gebruiken de _masswerk assembler_ voor onze routine.
-We plaatsen hem op $C000 (49152).
+We plaatsen de routine op $C000 (49152).
    
 ```asm
 POKER    = $14  ; a.k.a. LINNUM
@@ -157,7 +168,7 @@ ADDMEM   = $B867; FAC = FAC + MEM[Y/A]
 
 .ORG $C000
 
-; FAC parsed as integer in POKER
+; FAC converted to integer and stored in POKER
 JSR GETADR
 
 ; Dereference POKER to get high byte in X
@@ -205,10 +216,11 @@ Adres 45 en 46 bevatten `VARTAB`, een pointer naar het eind van het BASIC progra
 
 De tweede `PRINT` laat een probleem zien.
 Op adres 785 en 786 staat $00 en $C0, dus $C000.
-Het probleem is dat GIVAYF de integer $C000 in A en Y als _signed_ interpreteert (-16384) en niet als _unsigned_ (49152).
-De functie `FRE()` heeft hetzelfde probleem in BASIC:
+Het probleem is dat `GIVAYF` de integer $C000 in A en Y als _signed_ interpreteert (-16384) en niet als _unsigned_ (49152).
+De BASIC functie `FRE()` heeft hetzelfde probleem in BASIC:
 `FRE(0)` levert -26627 op in plaats van 38909.
-Regel 220 laat zien dat als we 65536 erbij optellen, we de juiste waarde krijgen.
+Regel 220 laat zien dat als we 65536 optellen bij een negatieve _signed_ integer, 
+we de juiste waarde krijgen voor de _unsigned_ representatie.
 
 
 ### Tweede poging
@@ -229,13 +241,13 @@ We voegen onderstaand fragment toe aan het programma van de eerste poging.
 LDA FAC+5 ; Load sign
 BEQ DONE
 
-; FAC<0 so add 65536
+; FAC<0 so add 65536 to FAC
 LDA #<N65536
 LDY #>N65536
 JSR ADDMEM
 
 DONE:
-; RETURN FAC
+; Return FAC
 RTS
 
 ; 65536 encoded as float
@@ -278,7 +290,7 @@ We zien dat `USR(785)` nu wel een goed resultaat oplevert.
 We zagen hoe de `USR()` functie samenwerkt met de BASIC floating point accumulator (de FAC).
 Voor de moeilijkere conversies (float naar integer of terug) kunnen we standaard BASIC routines kunnen gebruiken.
 BASIC werkt hoofdzakelijk met floats, maar er zijn integer routines. 
-Die gebruiken wel signed integers, en daarom geeft bijvoorbeeld `FRE(0)` ook een negatief resultaat.
+Die werken met _signed_ integers, en daarom geeft bijvoorbeeld `FRE(0)` ook een negatief resultaat.
 
 Dit artikel is een verkorte Nederlandse versie van een Engels artikel.
 Dat bevat meer details, source files en bijvoorbeeld een klein uitstapje naar Turbo Macro Pro, een assembler op de C64 zelf.
