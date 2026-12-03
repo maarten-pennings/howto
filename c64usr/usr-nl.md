@@ -145,7 +145,7 @@ Na alle theorie gaan we nu `DEEK()` implementeren met `USR()`.
 
 De aanroeper geeft een expressie mee: `USR( <expressie> )`. 
 De expressie evalueert tot een waarde, zeg _a_.
-Een `PEEK` zou de byte op adres `a` opleveren.
+Een `PEEK` zou de byte op adres _a_ opleveren.
 Maar `DEEK()` levert de _vector_ op, die op _a_ en _a+1_ staat.
 
 De berekende _a_ halen we uit de FAC. 
@@ -205,7 +205,7 @@ Regels 200 en 210 bevatten vier tests voor onze `USR()` routine.
 330 DATA 96
 ```
 
-Als we runnen is de eerste `PRINT` zoals verdacht.
+Als we runnen is de eerste `PRINT` zoals verwacht.
 Adres 43 en 44 bevatten `TXTTAB`, een pointer naar het begin van het BASIC programma (2049).
 Adres 45 en 46 bevatten `VARTAB`, een pointer naar het eind van het BASIC programma (2260), en het begin van de variabelen.
 
