@@ -39,9 +39,6 @@ We kunnen een argument meegeven (een float) en we krijgen een
 waarde terug (ook een float). Dit is een beetje beperkt qua signatuur, 
 maar voor de rest gedraagt deze functie zich als iedere BASIC functie.
 
-Het volgende voorbeeld is gekunsteld, maar laat wel zien wat er 
-technisch mogelijk is: `PRINT USR(1)+USR(2+USR(3))`.
-
 Je vraagt ​​je wellicht af welke machine code routine wordt aangeroepen; 
 naar welk adres er gesprongen wordt. Het antwoord is: er wordt 
 gesprongen naar het adres dat op locaties 785 en 786 ($311 en $312) staat. 
@@ -103,8 +100,8 @@ Omdat de routine "niks doet", zal de BASIC interpreter het argument in de FAC al
 ```
 POKE 49152,96
 POKE 786,192:POKE 785,0
-PRINT USR(3); USR(-17.45); 1+USR(2*3)
- 3 -17.45 7
+PRINT USR(3); USR(-17.45); 1+USR(2*USR(3+4))
+ 3 -17.45 15
 ```
 
 
@@ -141,17 +138,15 @@ Er zijn verschillende manieren om tot de machine code te komen.
 
 ## Het programma
 
-Na alle theorie gaan we nu `DEEK()` implementeren met `USR()`.
-
 De aanroeper geeft een expressie mee: `USR( <expressie> )`. 
-De expressie evalueert tot een waarde, zeg _a_.
+BASIC evalueert de expressie tot een waarde, zeg _a_.
 Een `PEEK` zou de byte op adres _a_ opleveren.
 Maar `DEEK()` levert de _vector_ op, die op _a_ en _a+1_ staat.
 
-De berekende _a_ halen we uit de FAC. 
-Het is een _float_, die moeten we eerst converteren naar integer.
+De `USR` routine moet de berekende _a_ uit de FAC halen. 
+Het is een _float_, die moet geconverteerd worden naar een integer.
 De vector op locatie _a_ en _a+1_ is een integer, 
-die moeten we weer converteren naar float en in de FAC plaatsen. 
+die moet weer geconverteerd worden naar float en in de FAC geplaatst worden. 
 
 
 ### Eerste poging
@@ -168,7 +163,7 @@ ADDMEM   = $B867; FAC = FAC + MEM[Y/A]
 
 .ORG $C000
 
-; FAC converted to integer and stored in POKER
+; Convert FAC to integer and store in POKER
 JSR GETADR
 
 ; Dereference POKER to get high byte in X
